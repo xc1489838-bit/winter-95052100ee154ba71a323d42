@@ -53,3 +53,5 @@ body:not(.ar) #flip{display:none}
 #pager button{padding:8px 16px;min-height:44px}#pager button:disabled{opacity:.3}
 body.reading :is(#tools,#pin,#finale){visibility:hidden}
 @media(prefers-reduced-motion:reduce){#finale img,#reader::before{animation-duration:.01s!important}}
+
+body.camera-preview #cam{opacity:1}body.camera-preview #scene,body.camera-preview #stage,body.camera-preview #title{opacity:0}body.camera-preview #actions{z-index:9;background:#fbf1e3ef;border-radius:16px;margin:0 16px;padding:15px 10px;}

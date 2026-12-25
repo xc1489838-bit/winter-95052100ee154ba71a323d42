@@ -128,6 +128,7 @@ function shut(){
 /* 手势 */
 const start=()=>{seen=true;cue=0;go('build')};
 HandTracker.on({
+  modelStatus(s){if(!body.classList.contains("camera-preview"))return;const m=$('msg');if(s.state==="download")m.textContent=s.progress?("正在下载手势识别引擎 "+s.progress+"%…"):"正在下载手势识别引擎…";if(s.state==="initialize")m.textContent="正在初始化手势模型，请稍等（首次可能较慢）。";},
   palm(p){const back=lostAt;target=p;lostAt=0;if(back&&now()-back>1&&pos&&!pinned)pos=null;if(phase==='wait'&&p.open)start()},
   lost(){if(!lostAt)lostAt=now();charging=false;if(phase==='wait')target=null},
   pinch(on,done){
@@ -145,11 +146,11 @@ $('open').onclick=async()=>{
   wake();const b=$('open'),m=$('msg');m.textContent='';
   if(!HandTracker.supported()){m.textContent='这个浏览器用不了相机。可以换 Safari 或 Chrome 打开，也可以点下面直接收信。';return}
   b.disabled=true;b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'
-  try{await HandTracker.start($('cam'),step=>{if(step==='model'){b.textContent='正在加载手势识别…';m.textContent='镜头已连接，首次加载模型可能需要一些时间。'}else {b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'}});pos=null;go('wait');enter('ar')}
-  catch(e){HandTracker.stop();if(mode==='cover'){m.textContent=e.name==='NotAllowedError'?'摄像头权限未开启。请在手机设置里允许浏览器使用摄像头。':e.name==='CameraTimeout'?'没有收到摄像头授权。请点右上角 ···，选择在系统浏览器打开。':e.name==='ModelTimeout'?'摄像头已连接，但手势模型加载超时。请在系统浏览器重试或直接收信。':e.name==='VideoTimeout'?'摄像头启动超时，请在系统浏览器重试。':e.name==='NotFoundError'?'没有找到摄像头，请直接收信或换浏览器。':'镜头启动失败，请点右上角 ···，选择在系统浏览器打开。';$('copyLink').hidden=false}console.error(e.name)}
+  try{await HandTracker.start($('cam'),step=>{if(step==='model'){body.classList.add('camera-preview');b.textContent='正在加载手势识别…';m.textContent='镜头已连接，首次加载模型可能需要一些时间。'}else {b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'}});body.classList.remove('camera-preview');pos=null;go('wait');enter('ar')}
+  catch(e){body.classList.remove('camera-preview');HandTracker.stop();if(mode==='cover'){m.textContent=e.name==='NotAllowedError'?'摄像头权限未开启。请在手机设置里允许浏览器使用摄像头。':e.name==='CameraTimeout'?'没有收到摄像头授权。请点右上角 ···，选择在系统浏览器打开。':e.name==='ModelTimeout'?'摄像头已连接，但手势模型加载超时。请在系统浏览器重试或直接收信。':e.name==='VideoTimeout'?'摄像头启动超时，请在系统浏览器重试。':e.name==='NotFoundError'?'没有找到摄像头，请直接收信或换浏览器。':'镜头启动失败，请点右上角 ···，选择在系统浏览器打开。';$('copyLink').hidden=false}console.error(e.name)}
   b.disabled=$('plain').disabled=false;b.textContent='打开镜头收信';
 };
-$('plain').onclick=()=>{HandTracker.stop();wake();enter('plain');start()};
+$('plain').onclick=()=>{body.classList.remove('camera-preview');HandTracker.stop();wake();enter('plain');start()};
 $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('msg').textContent='完整链接已复制，请打开系统浏览器粘贴访问。'}catch{$('msg').textContent='请使用右上角 ··· 的在浏览器打开功能。'}};
 $('exit').onclick=home;$('pin').onclick=()=>{pinned=true;pos=null;lostAt=0;if(phase==='wait')start()};
 $('mute').onclick=()=>{muted=!muted;$('mute').classList.toggle('muted',muted);$('mute').setAttribute('aria-label',muted?'打开声音':'关闭声音')};
@@ -176,13 +177,17 @@ addEventListener('keydown',e=>{if(phase==='reading'){if(e.key==='Escape')shut();
 addEventListener('resize',size);addEventListener('pagehide',()=>HandTracker.stop());
 /* 信是加密的，钥匙在链接 # 后面 */
 async function unlock(){
-  const u=new URL(location.href),k=new URLSearchParams(u.hash.slice(1)).get('k')||u.searchParams.get('k');if(!k||!/^[-_A-Za-z0-9]{43}$/.test(k))throw Error('nokey');if(u.searchParams.has('k')){u.searchParams.delete('k');u.hash='k='+k;try{history.replaceState(null,'',u.href)}catch{}}if(!globalThis.crypto?.subtle)throw Error('crypto');
-  const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-  const imgs=await Promise.all([1,2].map(async i=>{const r=await fetch(`letter${i}.bin`);if(!r.ok)throw Error('fetch');const d=new Uint8Array(await r.arrayBuffer()),p=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12));const m=$('page'+i);m.src=URL.createObjectURL(new Blob([p],{type:'image/png'}));await m.decode();return m}));
-  const tr=await fetch('title.bin');if(!tr.ok)throw Error('fetch');const td=new Uint8Array(await tr.arrayBuffer());const tp=await crypto.subtle.decrypt({name:'AES-GCM',iv:td.slice(0,12)},key,td.slice(12));$('privateTitle').src=URL.createObjectURL(new Blob([tp],{type:'image/webp'}));await $('privateTitle').decode();page=imgs[0];letterOK=true;body.classList.remove('locked');$('open').disabled=$('plain').disabled=false;
+  if(!window.__access)return;
+  const a=await window.__access;
+  if(window.__directReading)return;
+  $('privateTitle').src=a.title;
+  const imgs=await Promise.all(a.pages.map(async(src,i)=>{const m=$('page'+(i+1));m.src=src;await m.decode();return m}));
+  await $('privateTitle').decode();
+  if(window.__directReading)return;
+  page=imgs[0];letterOK=true;body.classList.remove('locked');$('open').disabled=$('plain').disabled=false;if(HandTracker.supported())HandTracker.init().catch(()=>{});
 }
 size();
-unlock().catch(e=>{$('gateMessage').textContent=e.message==='nokey'?'二维码链接缺少解锁密钥，请使用新版完整二维码，或用手机相机扫码。':e.message==='crypto'?'当前浏览器不支持信件解密，请在系统浏览器打开。':e.message==='fetch'?'信件暂时加载失败，请检查网络后重试。':'无法解密信件，请重新扫描完整二维码。';$('msg').textContent=e.message==='fetch'?'信没有加载出来，刷新一下再试。':'这个链接不完整，信打不开。请用原来的二维码或完整链接。';$('open').disabled=$('plain').disabled=true;console.error(e)});
+unlock().catch(e=>console.error('Letter unlock failed'));
 B.ready().then(()=>{Decor.make();last=now();frame();});
 if(/^(localhost|127\.)/.test(location.hostname))fetch('__qr.svg').then(r=>r.ok&&r.headers.get('content-type').includes('svg')?r.blob():null).then(b=>{if(b){$('scan').firstElementChild.src=URL.createObjectURL(b);$('scan').hidden=false}}).catch(()=>{});
 window.__ar={get s(){return{mode,phase,target,pos,charge,letterBox,curPage:curPage()}}};

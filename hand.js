@@ -28,10 +28,37 @@ function process(list){
   if(ratio>.5){rel++;closed=0;if(rel>=2)armed=true}else if(ratio<.34){rel=0;closed++}
   const on=armed&&closed>=1&&ratio<.42;cb.pinch?.(on,()=>{armed=false;rel=closed=0});
 }
+const modelStatus={state:'idle',progress:0};
+const report=(state,progress=0)=>{modelStatus.state=state;modelStatus.progress=progress;cb.modelStatus?.({...modelStatus})};
+async function compactWasm(){
+  if(typeof DecompressionStream!=='function')return null;
+  const simd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,9,1,7,0,65,0,253,15,26,11]));
+  const name='hands_solution_'+(simd?'simd_':'')+'wasm_bin.wasm';
+  const ac=new AbortController(),clock=setTimeout(()=>ac.abort(),35000);
+  try{
+    const r=await fetch('hands/'+name+'.gz',{signal:ac.signal,cache:'force-cache'});
+    if(!r.ok)throw Error('compressed asset unavailable');
+    const length=Number(r.headers.get('content-length'))||1820000,parts=[];let n=0;
+    if(r.body&&r.body.getReader){const reader=r.body.getReader();while(true){const part=await reader.read();if(part.done)break;parts.push(part.value);n+=part.value.length;report('download',Math.min(99,Math.round(n/length*100)))}}
+    else parts.push(new Uint8Array(await r.arrayBuffer()));
+    const packed=new Blob(parts),prefix=new Uint8Array(await packed.slice(0,2).arrayBuffer());
+    const plain=prefix[0]===0x1f&&prefix[1]===0x8b?await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():await packed.arrayBuffer();
+    if(!WebAssembly.validate(plain))throw Error('invalid wasm');
+    return {name,url:URL.createObjectURL(new Blob([plain],{type:'application/wasm'}))};
+  }catch(e){return null}finally{clearTimeout(clock)}
+}
 async function init(){
   if(hands)return;if(boot)return boot;
-  boot=(async()=>{const h=new Hands({locateFile:f=>'hands/'+f});h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});h.onResults(r=>running&&process(r.multiHandLandmarks));await timeout(h.initialize(),45000,'ModelTimeout');hands=h})();
-  try{await boot}catch(e){boot=null;throw e}
+  boot=(async()=>{
+    report('download');const compact=await compactWasm();let h;
+    async function load(compressed){h=new Hands({locateFile:f=>compressed&&f===compressed.name?compressed.url:'hands/'+f});h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});h.onResults(r=>running&&process(r.multiHandLandmarks));await timeout(h.initialize(),90000,'ModelTimeout');return h}
+    try{
+      report('initialize');
+      try{hands=await load(compact)}catch(e){if(!compact||e.name==='ModelTimeout')throw e;try{await h.close()}catch{};hands=await load(null)}
+      report('ready',100)
+    }finally{if(compact)URL.revokeObjectURL(compact.url)}
+  })();
+  try{await boot}catch(e){boot=null;report('error');throw e}
 }
 function release(){stream?.getTracks().forEach(t=>t.stop());stream=null;if(video)video.srcObject=null}
 async function camera(){
@@ -54,7 +81,7 @@ async function loop(){
   }
 }
 return{
-  on:o=>Object.assign(cb,o),init,process,
+  on:o=>Object.assign(cb,o),init,process,get status(){return {...modelStatus}},
   supported:()=>isSecureContext&&!!navigator.mediaDevices?.getUserMedia,
   async start(v,onStatus){const token=++session;video=v;onStatus?.('camera');await camera();if(token!==session)throw Object.assign(new Error('Cancelled'),{name:'AbortError'});onStatus?.('model');try{await init()}catch(e){if(token===session)release();throw e}if(token!==session)throw Object.assign(new Error('Cancelled'),{name:'AbortError'});reset();running=true;loop()},
   stop(){session++;running=false;release()},
