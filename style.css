@@ -1,3 +1,4 @@
+@font-face{font-family:WenKai;src:url(font/extra.woff2) format('woff2');font-display:swap;unicode-range:U+4F7F,U+51AC,U+5236,U+529F,U+53F0,U+590D,U+5931,U+5B89,U+5C11,U+5C31,U+5DF2,U+5F53,U+606F,U+62E9,U+6301,U+63D0,U+652F,U+65E5,U+6700,U+67E5,U+68C0,U+770B,U+786E,U+793A,U+7C98,U+7CFB,U+7EDC,U+7EDF,U+7F3A,U+7F51,U+89D2,U+89E3,U+8BA4,U+8BBF,U+8BC1,U+8D25,U+8D34,U+9009,U+91CD,U+9501,U+95EE,U+9605,U+9A6C}
 :root{--wine:#5c0f1c;--wine-lit:#8a1c2e;--snow:#fbf1e3;--gold:#ecbe80;--ink:#4a1620;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--wine);color:var(--snow);font:17px/1.6 WenKai,"Kaiti SC",KaiTi,STKaiti,serif;-webkit-user-select:none;user-select:none}

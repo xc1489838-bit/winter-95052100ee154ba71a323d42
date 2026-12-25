@@ -96,10 +96,12 @@ function ui(){
   if(mode==='cover'){hint('');$('pin').hidden=true;return}
   const gone=ar&&lostAt&&t-lostAt>1;
   if(phase==='reading'){const p2=curPage()===1;hint(t-readAt<1?'':ar?(p2?'再次轻捏，收起信':'轻捏一下，翻到第二页'):(t-readAt<6&&!p2?'左右滑动翻页，双击放大':''),'pinch')}
+  else if(phase==='wait'&&HandTracker.status.state!=='ready'){const st=HandTracker.status;if(t-entered>12||st.state==='error'&&t-entered>4)return pinNow();hint('点一下屏幕，小河狸马上来'+(st.progress>0&&st.progress<99?'（手势识别 '+st.progress+'%）':''),'palm')}
   else if(phase==='wait')hint(target?'手指张开一点，掌心朝上':'摊开手掌，对准镜头','palm');
   else if(gone)hint('把手掌放回镜头里','palm');
   else if(phase==='build')hint(t-T<1.5?(mode==='ar'?'手心里多了一团面':'落下来一团面'):t-T<2.3?'正在慢慢发起来…':t-T<3.3?'叮，进烤箱':t-T<4.3?'小河狸，新鲜出炉':'它带来了一封信','palm');
   else if(phase==='ready')hint(charge>0?'别松手…':act+'，帮河狸拆开火漆');
+  else if(phase==='peek'&&wantLetter)hint('信正在路上，马上就到');
   else if(phase==='peek')hint(act+'，展开信');
   else if(phase==='end')hint(act+'，再读一遍');
   else hint('');
@@ -114,7 +116,7 @@ const curPage=()=>Math.round($('pages').scrollLeft/Math.max(1,$('pages').clientW
 function turn(n){$('pages').scrollTo({left:n*$('pages').clientWidth,behavior:calm?'auto':'smooth'})}
 function flyFrame(paper){const b=letterBox,r=paper.getBoundingClientRect();if(!b)return{transform:'translateY(60vh) scale(.4)',opacity:0};const s=b.w/r.width;return{transform:`translate(${b.x-(r.left+r.width/2)}px,${b.y-r.top}px) rotate(${b.r}rad) scale(${s})`,transformOrigin:'50% 0',clipPath:'inset(0 0 62% 0)'}}
 function read(){
-  if(!letterOK){hint('信还在路上，稍等一下');return}
+  if(!letterOK){wantLetter=true;return}wantLetter=false;
   $('finale').hidden=true;zoom(1);$('reader').hidden=false;$('pages').scrollLeft=0;pager();
   const p=$('page1').closest('.paper');go('flying');tune([659,784,988],.08);
   p.animate([flyFrame(p),{transform:'none',transformOrigin:'50% 0',clipPath:'inset(0 0 0 0)'}],{duration:calm?1:850,easing:'cubic-bezier(.2,.8,.2,1)'});
@@ -126,10 +128,11 @@ function shut(){
   an.onfinish=()=>{an.cancel();$('reader').hidden=true;$('reader').classList.remove('closing');body.classList.remove('reading');if(mode==='cover')return;go('end');$('finale').hidden=false;tune([659,659,659,0,659,659,659,0,659,784,523,587,659].map(f=>f||1),.2,.06)};
 }
 /* 手势 */
+let autoPin=false,wantLetter=false;
+const pinNow=()=>{pinned=autoPin=true;pos=null;lostAt=0;if(phase==='wait')start()};
 const start=()=>{seen=true;cue=0;go('build')};
 HandTracker.on({
-  modelStatus(s){if(!body.classList.contains("camera-preview"))return;const m=$('msg');if(s.state==="download")m.textContent=s.progress?("正在下载手势识别引擎 "+s.progress+"%…"):"正在下载手势识别引擎…";if(s.state==="initialize")m.textContent="正在初始化手势模型，请稍等（首次可能较慢）。";},
-  palm(p){const back=lostAt;target=p;lostAt=0;if(back&&now()-back>1&&pos&&!pinned)pos=null;if(phase==='wait'&&p.open)start()},
+  palm(p){if(autoPin&&p.open&&phase!=='reading'&&phase!=='flying'){autoPin=pinned=false}const back=lostAt;target=p;lostAt=0;if(back&&now()-back>1&&pos&&!pinned)pos=null;if(phase==='wait'&&p.open)start()},
   lost(){if(!lostAt)lostAt=now();charging=false;if(phase==='wait')target=null},
   pinch(on,done){
     if(on===null)return;charging=on;consume=done;if(!on)return;
@@ -138,24 +141,24 @@ HandTracker.on({
   },
   fail(){toPlain('手势识别中断了，点屏幕也能继续收信。')}
 });
-function enter(m){mode=m;body.classList.remove('cover');body.classList.add('play');body.classList.toggle('ar',m==='ar');$('tools').hidden=false;entered=now();target=null;lostAt=0;pinned=false}
+function enter(m){mode=m;body.classList.remove('cover');body.classList.add('play');body.classList.toggle('ar',m==='ar');$('tools').hidden=false;entered=now();target=null;lostAt=0;pinned=autoPin=wantLetter=false}
 function toPlain(){HandTracker.stop();const keep=mode==='ar'&&!['wait','cover'].includes(phase);enter('plain');if(!keep){pos=null;start()}}
 function home(){HandTracker.stop();mode='cover';phase='cover';pos=null;target=null;charge=0;charging=false;bits=[];$('finale').hidden=true;$('tools').hidden=true;$('reader').hidden=true;$('msg').textContent='';body.className='cover'}
 const wake=()=>{try{ac??=new(window.AudioContext||webkitAudioContext);ac.resume()}catch{}};
 $('open').onclick=async()=>{
   wake();const b=$('open'),m=$('msg');m.textContent='';
   if(!HandTracker.supported()){m.textContent='这个浏览器用不了相机。可以换 Safari 或 Chrome 打开，也可以点下面直接收信。';return}
-  b.disabled=true;b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'
-  try{await HandTracker.start($('cam'),step=>{if(step==='model'){body.classList.add('camera-preview');b.textContent='正在加载手势识别…';m.textContent='镜头已连接，首次加载模型可能需要一些时间。'}else {b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'}});body.classList.remove('camera-preview');pos=null;go('wait');enter('ar')}
-  catch(e){body.classList.remove('camera-preview');HandTracker.stop();if(mode==='cover'){m.textContent=e.name==='NotAllowedError'?'摄像头权限未开启。请在手机设置里允许浏览器使用摄像头。':e.name==='CameraTimeout'?'没有收到摄像头授权。请点右上角 ···，选择在系统浏览器打开。':e.name==='ModelTimeout'?'摄像头已连接，但手势模型加载超时。请在系统浏览器重试或直接收信。':e.name==='VideoTimeout'?'摄像头启动超时，请在系统浏览器重试。':e.name==='NotFoundError'?'没有找到摄像头，请直接收信或换浏览器。':'镜头启动失败，请点右上角 ···，选择在系统浏览器打开。';$('copyLink').hidden=false}console.error(e.name)}
+  b.disabled=true;b.textContent='正在打开镜头…';m.textContent='弹出提示时，请选“允许”使用相机。';
+  try{await HandTracker.start($('cam'));m.textContent='';pos=null;go('wait');enter('ar')}
+  catch(e){HandTracker.stop();if(mode==='cover'){m.textContent=e.name==='NotAllowedError'?'相机权限没有打开。允许后再点一次，或者点上面直接收信。':e.name==='NotFoundError'?'没有找到相机，可以点上面直接收信。':'镜头没能启动。可以点上面直接收信，或点右上角 ··· 用浏览器打开。';$('copyLink').hidden=false}console.error(e.name)}
   b.disabled=$('plain').disabled=false;b.textContent='打开镜头收信';
 };
-$('plain').onclick=()=>{body.classList.remove('camera-preview');HandTracker.stop();wake();enter('plain');start()};
+$('plain').onclick=()=>{HandTracker.stop();wake();enter('plain');start()};
 $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('msg').textContent='完整链接已复制，请打开系统浏览器粘贴访问。'}catch{$('msg').textContent='请使用右上角 ··· 的在浏览器打开功能。'}};
-$('exit').onclick=home;$('pin').onclick=()=>{pinned=true;pos=null;lostAt=0;if(phase==='wait')start()};
+$('exit').onclick=home;$('pin').onclick=()=>{pinNow();autoPin=false};
 $('mute').onclick=()=>{muted=!muted;$('mute').classList.toggle('muted',muted);$('mute').setAttribute('aria-label',muted?'打开声音':'关闭声音')};
 $('flip').onclick=async()=>{const b=$('flip');b.disabled=true;try{await HandTracker.flip();target=null;pos=null}catch{toPlain()}b.disabled=false};
-cv.addEventListener('click',()=>{if(['ready','peek','end'].includes(phase))fire()});
+cv.addEventListener('click',()=>{if(phase==='wait'&&HandTracker.status.state!=='ready')pinNow();else if(['ready','peek','end'].includes(phase))fire()});
 /* 读信：滑动、双击、双指缩放 */
 let z=1;
 const pagesEl=$('pages');
@@ -181,13 +184,16 @@ async function unlock(){
   const a=await window.__access;
   if(window.__directReading)return;
   $('privateTitle').src=a.title;
-  const imgs=await Promise.all(a.pages.map(async(src,i)=>{const m=$('page'+(i+1));m.src=src;await m.decode();return m}));
-  await $('privateTitle').decode();
+  await $('privateTitle').decode().catch(()=>{});
   if(window.__directReading)return;
-  page=imgs[0];letterOK=true;body.classList.remove('locked');$('open').disabled=$('plain').disabled=false;if(HandTracker.supported())HandTracker.init().catch(()=>{});
+  // 封面先出来，信在后台下载
+  body.classList.remove('locked');$('open').disabled=$('plain').disabled=false;
+  const imgs=await Promise.all((await a.pages).map(async(src,i)=>{const m=$('page'+(i+1));m.src=src;await m.decode();return m}));
+  page=imgs[0];letterOK=true;if(wantLetter&&phase==='peek')read();
+  if(HandTracker.supported())HandTracker.init().catch(()=>{});
 }
 size();
-unlock().catch(e=>console.error('Letter unlock failed'));
+unlock().catch(e=>{console.error('Letter unlock failed');$('msg').textContent='信没有下载完，请检查网络后刷新页面。'});
 B.ready().then(()=>{Decor.make();last=now();frame();});
 if(/^(localhost|127\.)/.test(location.hostname))fetch('__qr.svg').then(r=>r.ok&&r.headers.get('content-type').includes('svg')?r.blob():null).then(b=>{if(b){$('scan').firstElementChild.src=URL.createObjectURL(b);$('scan').hidden=false}}).catch(()=>{});
 window.__ar={get s(){return{mode,phase,target,pos,charge,letterBox,curPage:curPage()}}};
