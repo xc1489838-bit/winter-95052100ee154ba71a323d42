@@ -60,7 +60,7 @@ body.camera-preview #cam{opacity:1}body.camera-preview #scene,body.camera-previe
 #album{position:fixed;inset:0;z-index:7;background:#1f0a0dcc;animation:dim .4s both}
 #shots{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#shots::-webkit-scrollbar{display:none}
 .shot{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:112px 0 64px}
-.pola{--w:min(78vw,calc((100vh - 190px)/1.593),470px);width:var(--w);height:calc(var(--w)*1.593);background:#fbfaf6;border-radius:calc(var(--w)*.012);box-shadow:0 14px 44px #0009;position:relative}
+.pola{--w:min(88vw,calc((100vh - 176px)/1.593),560px);width:var(--w);height:calc(var(--w)*1.593);background:#fbfaf6;border-radius:calc(var(--w)*.012);box-shadow:0 14px 44px #0009;position:relative}
 .pola img{position:absolute;left:7.4%;top:8.16%;width:85.2%;aspect-ratio:742/1000;box-shadow:inset 0 0 0 1px #0003;-webkit-user-drag:none}
 .pola b{position:absolute;left:0;right:0;bottom:6.5%;text-align:center;font-weight:400;font-size:calc(var(--w)*.068);color:#6b3a22}
 #albumClose{position:absolute;top:calc(10px + var(--sat));right:10px;width:44px;height:44px;border-radius:50%;background:#2b1512a6;color:#fff;display:grid;place-items:center}#albumClose svg{width:22px;height:22px}

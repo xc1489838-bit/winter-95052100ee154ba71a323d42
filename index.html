@@ -36,14 +36,14 @@
     status('正在打开信封…',false);
     var pages=Promise.all([1,2].map(async function(n){return decrypt(key,await download(n),'image/webp')}));
     pages.then(function(p){clearTimeout(timer);if(document.body.classList.contains('locked')){direct.hidden=false;direct.onclick=function(){window.__directReading=true;showDirect(p)}}},function(){});
-    var photos=pages.then(function(){return Promise.all([1,2,3,4].map(async function(n){return decrypt(key,await download('photo'+n+'.bin'),'image/webp')}))});photos.catch(function(){});
+    var photos=pages.then(function(){return Promise.all([1,2,3,4,5].map(async function(n){return decrypt(key,await download('photo'+n+'.bin?v=2'),'image/webp')}))});photos.catch(function(){});
     return {title:title,pages:pages,photos:photos};
   })();
   window.__access.catch(function(){clearTimeout(timer);retry.hidden=false});
 })();
 </script>
 <link rel="stylesheet" href="font/font.css">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <video id="cam" autoplay muted playsinline></video>
 <div id="scene" aria-hidden="true">
   <img class="holly l" src="img/holly.webp" alt=""><img class="holly r" src="img/holly.webp" alt="">
@@ -88,6 +88,6 @@
 <script defer src="beaver.js"></script>
 <script defer src="decor.js?v=2"></script>
 <script defer src="hand.js?v=5"></script>
-<script defer src="app.js?v=7"></script>
+<script defer src="app.js?v=8"></script>
 </body>
 </html>
