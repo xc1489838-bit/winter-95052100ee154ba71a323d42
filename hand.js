@@ -1,6 +1,7 @@
 // 摄像头与手势。所有画面只在本机识别，不上传。
 const HandTracker=(()=>{
-let hands,stream,video,running=false,busy=false,facing='environment',mirrored=false,boot;
+let hands,stream,video,running=false,busy=false,facing='environment',mirrored=false,boot,session=0;
+function timeout(p,ms,code){let t;return Promise.race([p,new Promise((_,reject)=>t=setTimeout(()=>{const e=new Error(code);e.name=code;reject(e)},ms))]).finally(()=>clearTimeout(t))}
 const cb={};const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // One Euro 滤波：手不动时稳，动起来跟得紧
 class Euro{constructor(min,beta){this.min=min;this.beta=beta;this.x=null;this.dx=0}
@@ -29,16 +30,22 @@ function process(list){
 }
 async function init(){
   if(hands)return;if(boot)return boot;
-  boot=(async()=>{const h=new Hands({locateFile:f=>'hands/'+f});h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});h.onResults(r=>running&&process(r.multiHandLandmarks));await h.initialize();hands=h})();
+  boot=(async()=>{const h=new Hands({locateFile:f=>'hands/'+f});h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});h.onResults(r=>running&&process(r.multiHandLandmarks));await timeout(h.initialize(),45000,'ModelTimeout');hands=h})();
   try{await boot}catch(e){boot=null;throw e}
 }
 function release(){stream?.getTracks().forEach(t=>t.stop());stream=null;if(video)video.srcObject=null}
 async function camera(){
-  release();const v={width:{ideal:1280},height:{ideal:720}};
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...v,facingMode:{ideal:facing}}})}
-  catch(e){if(e.name!=='OverconstrainedError')throw e;stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true})}
+  release();const v={width:{ideal:640},height:{ideal:480}};
+  const token=session;
+  async function request(constraints){
+    let late=false;
+    const promise=navigator.mediaDevices.getUserMedia(constraints).then(s=>{if(late||token!==session){s.getTracks().forEach(t=>t.stop());throw Object.assign(new Error('Cancelled'),{name:'AbortError'})}return s});
+    try{return await timeout(promise,15000,'CameraTimeout')}catch(e){late=true;throw e}
+  }
+  try{stream=await request({audio:false,video:{...v,facingMode:{ideal:facing}}})}
+  catch(e){if(!['OverconstrainedError','NotFoundError','TypeError'].includes(e.name))throw e;stream=await request({audio:false,video:true})}
   const k=stream.getVideoTracks()[0],m=k.getSettings().facingMode;mirrored=m?m==='user':!/back|rear|environment|后/i.test(k.label);
-  video.classList.toggle('mirror',mirrored);video.srcObject=stream;await video.play();
+  video.classList.toggle('mirror',mirrored);video.srcObject=stream;await timeout(video.play(),10000,'VideoTimeout');
 }
 async function loop(){
   while(running){
@@ -49,8 +56,8 @@ async function loop(){
 return{
   on:o=>Object.assign(cb,o),init,process,
   supported:()=>isSecureContext&&!!navigator.mediaDevices?.getUserMedia,
-  async start(v){video=v;await camera();try{await init()}catch(e){release();throw e}reset();running=true;loop()},
-  stop(){running=false;release()},
+  async start(v,onStatus){const token=++session;video=v;onStatus?.('camera');await camera();if(token!==session)throw Object.assign(new Error('Cancelled'),{name:'AbortError'});onStatus?.('model');try{await init()}catch(e){if(token===session)release();throw e}if(token!==session)throw Object.assign(new Error('Cancelled'),{name:'AbortError'});reset();running=true;loop()},
+  stop(){session++;running=false;release()},
   async flip(){running=false;while(busy)await new Promise(r=>setTimeout(r,20));const old=facing;facing=facing==='user'?'environment':'user';try{await camera()}catch(e){facing=old;await camera()}reset();running=true;loop()}
 };
 })();

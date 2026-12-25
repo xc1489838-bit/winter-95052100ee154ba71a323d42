@@ -144,12 +144,13 @@ const wake=()=>{try{ac??=new(window.AudioContext||webkitAudioContext);ac.resume(
 $('open').onclick=async()=>{
   wake();const b=$('open'),m=$('msg');m.textContent='';
   if(!HandTracker.supported()){m.textContent='这个浏览器用不了相机。可以换 Safari 或 Chrome 打开，也可以点下面直接收信。';return}
-  b.disabled=$('plain').disabled=true;b.textContent='正在准备镜头…';
-  try{await HandTracker.start($('cam'));pos=null;go('wait');enter('ar')}
-  catch(e){HandTracker.stop();m.textContent=e.name==='NotAllowedError'?'相机权限没有打开。允许后再点一次，或者点下面直接收信。':e.name==='NotFoundError'?'没有找到相机，点下面可以直接收信。':'镜头没能启动，再点一次试试，或者点下面直接收信。';console.error(e)}
+  b.disabled=true;b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'
+  try{await HandTracker.start($('cam'),step=>{if(step==='model'){b.textContent='正在加载手势识别…';m.textContent='镜头已连接，首次加载模型可能需要一些时间。'}else {b.textContent='等待摄像头授权…';m.textContent='请允许使用摄像头。'}});pos=null;go('wait');enter('ar')}
+  catch(e){HandTracker.stop();if(mode==='cover'){m.textContent=e.name==='NotAllowedError'?'摄像头权限未开启。请在手机设置里允许浏览器使用摄像头。':e.name==='CameraTimeout'?'没有收到摄像头授权。请点右上角 ···，选择在系统浏览器打开。':e.name==='ModelTimeout'?'摄像头已连接，但手势模型加载超时。请在系统浏览器重试或直接收信。':e.name==='VideoTimeout'?'摄像头启动超时，请在系统浏览器重试。':e.name==='NotFoundError'?'没有找到摄像头，请直接收信或换浏览器。':'镜头启动失败，请点右上角 ···，选择在系统浏览器打开。';$('copyLink').hidden=false}console.error(e.name)}
   b.disabled=$('plain').disabled=false;b.textContent='打开镜头收信';
 };
-$('plain').onclick=()=>{wake();enter('plain');start()};
+$('plain').onclick=()=>{HandTracker.stop();wake();enter('plain');start()};
+$('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('msg').textContent='完整链接已复制，请打开系统浏览器粘贴访问。'}catch{$('msg').textContent='请使用右上角 ··· 的在浏览器打开功能。'}};
 $('exit').onclick=home;$('pin').onclick=()=>{pinned=true;pos=null;lostAt=0;if(phase==='wait')start()};
 $('mute').onclick=()=>{muted=!muted;$('mute').classList.toggle('muted',muted);$('mute').setAttribute('aria-label',muted?'打开声音':'关闭声音')};
 $('flip').onclick=async()=>{const b=$('flip');b.disabled=true;try{await HandTracker.flip();target=null;pos=null}catch{toPlain()}b.disabled=false};
@@ -182,7 +183,7 @@ async function unlock(){
 }
 size();
 unlock().catch(e=>{$('gateMessage').textContent='请扫描原始完整二维码，才能打开这封信。';$('msg').textContent=e.message==='fetch'?'信没有加载出来，刷新一下再试。':'这个链接不完整，信打不开。请用原来的二维码或完整链接。';$('open').disabled=$('plain').disabled=true;console.error(e)});
-B.ready().then(()=>{Decor.make();last=now();frame();if(HandTracker.supported())setTimeout(()=>HandTracker.init().catch(()=>{}),600)});
+B.ready().then(()=>{Decor.make();last=now();frame();});
 if(/^(localhost|127\.)/.test(location.hostname))fetch('__qr.svg').then(r=>r.ok&&r.headers.get('content-type').includes('svg')?r.blob():null).then(b=>{if(b){$('scan').firstElementChild.src=URL.createObjectURL(b);$('scan').hidden=false}}).catch(()=>{});
 window.__ar={get s(){return{mode,phase,target,pos,charge,letterBox,curPage:curPage()}}};
 })();
