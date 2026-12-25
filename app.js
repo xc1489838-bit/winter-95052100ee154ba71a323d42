@@ -176,13 +176,13 @@ addEventListener('keydown',e=>{if(phase==='reading'){if(e.key==='Escape')shut();
 addEventListener('resize',size);addEventListener('pagehide',()=>HandTracker.stop());
 /* 信是加密的，钥匙在链接 # 后面 */
 async function unlock(){
-  const k=new URLSearchParams(location.hash.slice(1)).get('k');if(!k||!/^[-_A-Za-z0-9]{43}$/.test(k))throw Error('nokey');
+  const u=new URL(location.href),k=new URLSearchParams(u.hash.slice(1)).get('k')||u.searchParams.get('k');if(!k||!/^[-_A-Za-z0-9]{43}$/.test(k))throw Error('nokey');if(u.searchParams.has('k')){u.searchParams.delete('k');u.hash='k='+k;try{history.replaceState(null,'',u.href)}catch{}}if(!globalThis.crypto?.subtle)throw Error('crypto');
   const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
   const imgs=await Promise.all([1,2].map(async i=>{const r=await fetch(`letter${i}.bin`);if(!r.ok)throw Error('fetch');const d=new Uint8Array(await r.arrayBuffer()),p=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12));const m=$('page'+i);m.src=URL.createObjectURL(new Blob([p],{type:'image/png'}));await m.decode();return m}));
   const tr=await fetch('title.bin');if(!tr.ok)throw Error('fetch');const td=new Uint8Array(await tr.arrayBuffer());const tp=await crypto.subtle.decrypt({name:'AES-GCM',iv:td.slice(0,12)},key,td.slice(12));$('privateTitle').src=URL.createObjectURL(new Blob([tp],{type:'image/webp'}));await $('privateTitle').decode();page=imgs[0];letterOK=true;body.classList.remove('locked');$('open').disabled=$('plain').disabled=false;
 }
 size();
-unlock().catch(e=>{$('gateMessage').textContent='请扫描原始完整二维码，才能打开这封信。';$('msg').textContent=e.message==='fetch'?'信没有加载出来，刷新一下再试。':'这个链接不完整，信打不开。请用原来的二维码或完整链接。';$('open').disabled=$('plain').disabled=true;console.error(e)});
+unlock().catch(e=>{$('gateMessage').textContent=e.message==='nokey'?'二维码链接缺少解锁密钥，请使用新版完整二维码，或用手机相机扫码。':e.message==='crypto'?'当前浏览器不支持信件解密，请在系统浏览器打开。':e.message==='fetch'?'信件暂时加载失败，请检查网络后重试。':'无法解密信件，请重新扫描完整二维码。';$('msg').textContent=e.message==='fetch'?'信没有加载出来，刷新一下再试。':'这个链接不完整，信打不开。请用原来的二维码或完整链接。';$('open').disabled=$('plain').disabled=true;console.error(e)});
 B.ready().then(()=>{Decor.make();last=now();frame();});
 if(/^(localhost|127\.)/.test(location.hostname))fetch('__qr.svg').then(r=>r.ok&&r.headers.get('content-type').includes('svg')?r.blob():null).then(b=>{if(b){$('scan').firstElementChild.src=URL.createObjectURL(b);$('scan').hidden=false}}).catch(()=>{});
 window.__ar={get s(){return{mode,phase,target,pos,charge,letterBox,curPage:curPage()}}};
