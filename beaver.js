@@ -5,7 +5,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)},out=t=>1-Math.pow(1-clamp(t),3);
 const spring=t=>t<=0?0:t>=1.6?1:1-Math.exp(-6.2*t)*Math.cos(11*t);
 const seg=(t,a,d)=>clamp((t-a)/d);
-const load=(k)=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{img[k]=i;ok()};i.onerror=()=>no(Error(k));i.src='img/'+k+'.webp'});
+const load=(k)=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{img[k]=i;ok()};i.onerror=()=>no(Error(k));i.src='img/'+(k==='beaver'?'beaver2':k)+'.webp'});
 const Q=.6;let buf,bx,dg,dx;
 const ready=()=>Promise.all(['beaver','dough','flake','env-front','env-flap','env-in','env-flapback','seal'].map(load));
 /* dy 竖直位移  sq 高度比例  wide 宽度比例  bend 顶部弯曲像素  lean 倾斜  bake 0=生面团 1=烤好 */
@@ -21,7 +21,7 @@ function draw(c,{dy=0,sq=1,wide=1/Math.sqrt(sq),bend=0,lean=0,bake=1}={}){
   }
   c.save();c.translate(CX,FOOT+dy);c.rotate(lean);c.scale(wide,sq);
   // 先在原尺寸画布上按行弯曲，再整张画出，避免接缝
-  bx.clearRect(0,0,IW+400,IH);for(let y=0;y<IH;y+=15){const h=Math.min(15,IH-y),k=clamp((FOOT-y-7)/1394,0,1.1);const q=src===dg?Q:1;bx.drawImage(src,0,y*q,IW*q,h*q,200+bend*k*k,y,IW,h)}
+  bx.clearRect(0,0,IW+400,IH);for(let y=0;y<IH;y+=15){const h=Math.min(15,IH-y),k=clamp((FOOT-y-7)/1394,0,1.1);const q=src===dg?Q:src.width/IW;bx.drawImage(src,0,y*q,IW*q,h*q,200+bend*k*k,y,IW,h)}
   c.imageSmoothingQuality='high';c.drawImage(buf,-CX-200,-FOOT,IW+400,IH);c.restore();
 }
 // 刚落下的面团（还没有形状）
