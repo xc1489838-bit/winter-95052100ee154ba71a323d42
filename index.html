@@ -28,7 +28,7 @@
   status('正在验证二维码…',false);
   var timer=setTimeout(function(){if(document.body.classList.contains('locked'))status('网络有点慢，还在加载，请再等一下。',true)},12000);
   function decrypt(key,d,type){return crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12)).then(function(p){return URL.createObjectURL(new Blob([p],{type:type}))})}
-  async function download(n){for(var tries=0;;tries++){var ac=new AbortController(),t,alive=function(ms){clearTimeout(t);t=setTimeout(function(){ac.abort()},ms||20000)};alive(45000);try{var r=await fetch('letter'+n+'-mobile.bin',{signal:ac.signal});if(!r.ok)throw Error('network');if(!r.body||!r.body.getReader)return new Uint8Array(await r.arrayBuffer());var rd=r.body.getReader(),parts=[];for(;;){var p=await rd.read();if(p.done)break;parts.push(p.value);alive()}return new Uint8Array(await new Blob(parts).arrayBuffer())}catch(e){if(tries>=5)throw fail('信件下载不完整，请检查网络后重新加载。');await new Promise(function(z){setTimeout(z,1000)})}finally{clearTimeout(t)}}}
+  async function download(n){for(var tries=0;;tries++){var ac=new AbortController(),t,alive=function(ms){clearTimeout(t);t=setTimeout(function(){ac.abort()},ms||20000)};alive(45000);try{var r=await fetch(typeof n==='number'?'letter'+n+'-mobile.bin':n,{signal:ac.signal});if(!r.ok)throw Error('network');if(!r.body||!r.body.getReader)return new Uint8Array(await r.arrayBuffer());var rd=r.body.getReader(),parts=[];for(;;){var p=await rd.read();if(p.done)break;parts.push(p.value);alive()}return new Uint8Array(await new Blob(parts).arrayBuffer())}catch(e){if(tries>=5)throw typeof n==='string'?e:fail('信件下载不完整，请检查网络后重新加载。');await new Promise(function(z){setTimeout(z,1000)})}finally{clearTimeout(t)}}}
   function showDirect(urls){g.style.cssText='position:fixed;inset:0;z-index:9999;background:#fbf1e3;overflow:auto;padding:12px;display:block;text-align:center';g.replaceChildren();var back=document.createElement('button');back.textContent='返回';back.style.cssText='padding:10px 20px;margin:8px;background:#80303b;color:white;border:0;border-radius:6px';back.onclick=function(){location.reload()};g.appendChild(back);var info=document.createElement('p');info.textContent='两页信件 · 双指缩放查看';g.appendChild(info);urls.forEach(function(src){var img=new Image();img.src=src;img.style.cssText='display:block;width:100%;max-width:850px;margin:10px auto';g.appendChild(img)})}
   window.__access=(async function(){
     var key=await crypto.subtle.importKey('raw',bytes(k.replace(/-/g,'+').replace(/_/g,'/')+'='),'AES-GCM',false,['decrypt']),title;
@@ -36,13 +36,14 @@
     status('正在打开信封…',false);
     var pages=Promise.all([1,2].map(async function(n){return decrypt(key,await download(n),'image/webp')}));
     pages.then(function(p){clearTimeout(timer);if(document.body.classList.contains('locked')){direct.hidden=false;direct.onclick=function(){window.__directReading=true;showDirect(p)}}},function(){});
-    return {title:title,pages:pages};
+    var photos=pages.then(function(){return Promise.all([1,2,3,4].map(async function(n){return decrypt(key,await download('photo'+n+'.bin'),'image/webp')}))});photos.catch(function(){});
+    return {title:title,pages:pages,photos:photos};
   })();
   window.__access.catch(function(){clearTimeout(timer);retry.hidden=false});
 })();
 </script>
 <link rel="stylesheet" href="font/font.css">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <video id="cam" autoplay muted playsinline></video>
 <div id="scene" aria-hidden="true">
   <img class="holly l" src="img/holly.webp" alt=""><img class="holly r" src="img/holly.webp" alt="">
@@ -77,10 +78,16 @@
   <button id="close" type="button" aria-label="收起信"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="pager"><button id="prev" type="button">上一页</button><span id="count">第 1 页，共 2 页</span><button id="next" type="button">下一页</button></div>
 </section>
+<section id="album" aria-label="拍立得" hidden>
+  <div id="shots"></div>
+  <button id="albumClose" type="button" aria-label="收起照片"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <p id="albumCount"></p>
+</section>
+<button id="again" type="button" hidden>再读一遍信</button>
 <script defer src="hands/hands.js"></script>
 <script defer src="beaver.js"></script>
-<script defer src="decor.js"></script>
-<script defer src="hand.js?v=4"></script>
-<script defer src="app.js?v=6"></script>
+<script defer src="decor.js?v=2"></script>
+<script defer src="hand.js?v=5"></script>
+<script defer src="app.js?v=7"></script>
 </body>
 </html>

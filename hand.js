@@ -14,6 +14,7 @@ function toScreen(l){
   const x=l.x*vw*s-(vw*s-w)/2;return{x:mirrored?w-x:x,y:l.y*vh*s-(vh*s-h)/2};
 }
 function process(list){
+  if(!video?.videoWidth)return; // 镜头切换的瞬间没有画面尺寸，跳过，避免位置算坏
   const t=performance.now()/1000;
   if(!list||!list.length){miss++;open=0;closed=0;if(miss>=3){armed=false;rel=0;cb.lost?.()}else cb.pinch?.(null);return}
   miss=0;const p=list[0].map(toScreen),palm=Math.max(24,d(p[5],p[17])*1.12,d(p[0],p[9])*.86);
